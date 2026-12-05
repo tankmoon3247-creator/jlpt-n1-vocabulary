@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172554"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<title>JLPT N1 단어 훈련</title>
+<style>
+:root{color-scheme:light;--navy:#172554;--blue:#2563eb;--bg:#f3f6fb;--ink:#172033}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;color:var(--ink)}
+header{background:var(--navy);color:white;padding:22px 18px 26px;border-radius:0 0 24px 24px}
+header h1{margin:0;font-size:23px}header p{margin:7px 0 0;color:#dbeafe;font-size:13px}
+main{max-width:620px;margin:auto;padding:16px}
+.tabs{display:flex;gap:7px;margin:0 0 14px}.tabs button,.action{border:0;border-radius:12px;padding:11px 13px;font-weight:700;background:#e2e8f0;color:#334155}
+.tabs button.active,.primary{background:var(--blue);color:white}
+.panel{background:white;border-radius:20px;padding:18px;box-shadow:0 5px 20px #0f172a0b;margin-bottom:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.muted{color:#64748b;font-size:13px}
+.progress{height:8px;background:#e2e8f0;border-radius:9px;overflow:hidden;margin:10px 0}.progress div{height:100%;background:#2563eb;width:0}
+.prompt{font-size:12px;color:#64748b;text-align:center;margin:14px 0 8px}
+.word{font-size:42px;font-weight:800;text-align:center;min-height:65px;letter-spacing:1px}
+.sub{text-align:center;color:#64748b;font-size:13px;margin:4px 0 18px}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.options button{min-height:56px;border:1px solid #dbe2ee;border-radius:13px;background:white;font-size:18px;font-weight:650;color:#172033}
+.options button:disabled{opacity:1}.options button.correct{background:#dcfce7;border-color:#16a34a;color:#166534}.options button.wrong{background:#fee2e2;border-color:#dc2626;color:#991b1b}
+.feedback{min-height:46px;text-align:center;padding:12px 4px;font-weight:700}
+.action{cursor:pointer}.primary{width:100%;padding:14px;border:0;border-radius:13px;font-size:16px;font-weight:750}
+.settings{display:flex;flex-wrap:wrap;gap:8px}.settings button{flex:1;min-width:110px}
+input[type=number]{width:76px;padding:8px;border:1px solid #cbd5e1;border-radius:9px}
+.list{max-height:55vh;overflow:auto}.item{display:flex;justify-content:space-between;padding:11px 2px;border-bottom:1px solid #edf0f5;gap:12px}.item b{font-size:17px}.item span{color:#64748b}
+.hidden{display:none}
+footer{text-align:center;color:#94a3b8;font-size:11px;padding:12px}
+</style></head>
+<body>
+<header><h1>JLPT N1 단어 훈련</h1><p>사진 속 필기 단어로 독음 퀴즈를 풀어보세요</p></header>
+<main>
+<div class="tabs"><button class="active" id="quizTab">퀴즈</button><button id="wrongTab">오답노트</button><button id="dictTab">단어장</button></div>
+<section id="quizView">
+<div class="panel">
+<div class="row"><b>오늘의 학습</b><span class="muted" id="count">1 / 10</span></div>
+<div class="progress"><div id="bar"></div></div>
+<div class="row muted"><span id="score">정답 0 · 오답 0</span><span id="modeLabel">한자 → 독음</span></div>
+</div>
+<div class="panel">
+<div class="prompt" id="prompt">다음 단어의 읽는 법은?</div>
+<div class="word" id="question">気に障る</div>
+<div class="sub" id="hint">알맞은 히라가나를 고르세요</div>
+<div class="options" id="options"></div>
+<div class="feedback" id="feedback"></div>
+<button class="primary" id="next" disabled>다음 문제</button>
+</div>
+<div class="panel settings">
+<button class="action" id="modeBtn">출제 방향 바꾸기</button>
+<button class="action" id="shuffleBtn">문제 새로 섞기</button>
+<button class="action" id="resetBtn">진도 초기화</button>
+</div>
+</section>
+<section id="wrongView" class="hidden">
+<div class="panel"><div class="row"><b>오답노트</b><span class="muted" id="wrongCount">0개</span></div><div id="wrongList" class="list"></div><button class="primary" id="retryWrong" style="margin-top:14px">오답만 다시 풀기</button></div>
+</section>
+<section id="dictView" class="hidden">
+<div class="panel"><div class="row"><b>전체 단어장</b><span class="muted" id="totalCount"></span></div><input id="search" placeholder="한자 또는 독음 검색" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:11px;margin:12px 0"><div id="dictList" class="list"></div></div>
+</section>
+<footer>사진 필기 판독을 바탕으로 구성했습니다. 판독이 불확실한 글자는 단어장에 포함된 표기를 확인해 주세요.</footer>
+</main>
+<script>
+const WORDS = [{"kanji": "気に障る", "reading": "きにさわる"}, {"kanji": "交錯", "reading": "こうさく"}, {"kanji": "払拭", "reading": "ふっしょく"}, {"kanji": "急遽", "reading": "きゅうきょ"}, {"kanji": "厄介", "reading": "やっかい"}, {"kanji": "面倒", "reading": "めんどう"}, {"kanji": "吟味", "reading": "ぎんみ"}, {"kanji": "調べる", "reading": "しらべる"}, {"kanji": "こしらえる", "reading": "こしらえる"}, {"kanji": "仕入れる", "reading": "しいれる"}, {"kanji": "裏腹", "reading": "うらはら"}, {"kanji": "涼しい", "reading": "すずしい"}, {"kanji": "心月蔵", "reading": "しんぞう"}, {"kanji": "激", "reading": "げき"}, {"kanji": "内緒", "reading": "ないしょ"}, {"kanji": "円滑", "reading": "えんかつ"}, {"kanji": "急る", "reading": "せる"}, {"kanji": "克明", "reading": "こくめい"}, {"kanji": "懐中", "reading": "かいちゅう"}, {"kanji": "壊", "reading": "こわす"}, {"kanji": "迅速", "reading": "じんそく"}, {"kanji": "経緯", "reading": "けいい"}, {"kanji": "詳しく", "reading": "くわしく"}, {"kanji": "配布", "reading": "はいふ"}, {"kanji": "抜粋", "reading": "ばっすい"}, {"kanji": "敏感", "reading": "びんかん"}, {"kanji": "貧富", "reading": "ひんぷ"}, {"kanji": "衝力", "reading": "しょうりょく"}, {"kanji": "抗性", "reading": "こうせい"}, {"kanji": "克服", "reading": "こくふく"}, {"kanji": "乏", "reading": "とぼしい"}, {"kanji": "尊敬", "reading": "そんけい"}, {"kanji": "築く", "reading": "きずく"}, {"kanji": "絶望", "reading": "ぜつぼう"}, {"kanji": "惜しむ", "reading": "おしむ"}, {"kanji": "僕", "reading": "ぼく"}, {"kanji": "恋心", "reading": "こいごころ"}, {"kanji": "告", "reading": "つげる"}, {"kanji": "揺", "reading": "ゆれる"}, {"kanji": "断", "reading": "ことわる"}, {"kanji": "哀", "reading": "あわれ"}, {"kanji": "締", "reading": "しめる"}, {"kanji": "措置", "reading": "そち"}, {"kanji": "豪快", "reading": "ごうかい"}, {"kanji": "腐敗", "reading": "ふはい"}, {"kanji": "合併", "reading": "がっぺい"}, {"kanji": "手薄", "reading": "てうす"}, {"kanji": "目安", "reading": "めやす"}, {"kanji": "跡地", "reading": "あとち"}, {"kanji": "指図", "reading": "さしず"}, {"kanji": "如実", "reading": "にょじつ"}, {"kanji": "施錠", "reading": "せじょう"}, {"kanji": "弾む", "reading": "はずむ"}, {"kanji": "荷が重い", "reading": "にがおもい"}, {"kanji": "奥深い", "reading": "おくぶかい"}, {"kanji": "深刻", "reading": "しんこく"}, {"kanji": "訴える", "reading": "うったえる"}, {"kanji": "兼ねる", "reading": "かねる"}, {"kanji": "早期", "reading": "そうき"}, {"kanji": "寄り添う", "reading": "よりそう"}, {"kanji": "妻", "reading": "つま"}, {"kanji": "荷物", "reading": "にもつ"}, {"kanji": "中旬", "reading": "ちゅうじゅん"}, {"kanji": "噴水", "reading": "ふんすい"}, {"kanji": "紅葉", "reading": "こうよう"}, {"kanji": "係員", "reading": "かかりいん"}, {"kanji": "丁寧", "reading": "ていねい"}, {"kanji": "香", "reading": "かおり"}, {"kanji": "癒す", "reading": "いやす"}, {"kanji": "咲く", "reading": "さく"}, {"kanji": "杯", "reading": "はい"}, {"kanji": "値引き", "reading": "ねびき"}, {"kanji": "誕生", "reading": "たんじょう"}, {"kanji": "展示", "reading": "てんじ"}, {"kanji": "差し引く", "reading": "さしひく"}, {"kanji": "根拠", "reading": "こんきょ"}, {"kanji": "毒", "reading": "どく"}, {"kanji": "番組", "reading": "ばんぐみ"}, {"kanji": "割引", "reading": "わりびき"}, {"kanji": "役に立つ", "reading": "やくにたつ"}, {"kanji": "機械化", "reading": "きかいか"}, {"kanji": "引っ張り出す", "reading": "ひっぱりだす"}, {"kanji": "片", "reading": "かた"}, {"kanji": "計る", "reading": "はかる"}, {"kanji": "奇怪", "reading": "きかい"}, {"kanji": "間取り", "reading": "まどり"}, {"kanji": "夢", "reading": "ゆめ"}, {"kanji": "膨らむ", "reading": "ふくらむ"}, {"kanji": "抱く", "reading": "いだく"}, {"kanji": "訪れる", "reading": "おとずれる"}, {"kanji": "退屈", "reading": "たいくつ"}, {"kanji": "見張る", "reading": "みはる"}, {"kanji": "少量", "reading": "しょうりょう"}, {"kanji": "不思議", "reading": "ふしぎ"}, {"kanji": "感銘", "reading": "かんめい"}, {"kanji": "励力", "reading": "はげます"}, {"kanji": "辻", "reading": "つじ"}, {"kanji": "町並み", "reading": "まちなみ"}, {"kanji": "気高い", "reading": "けだかい"}, {"kanji": "畏敬", "reading": "いけい"}, {"kanji": "並ぶ", "reading": "ならぶ"}, {"kanji": "刻む", "reading": "きざむ"}, {"kanji": "供する", "reading": "きょうする"}, {"kanji": "魅力", "reading": "みりょく"}, {"kanji": "問合せ", "reading": "といあわせ"}, {"kanji": "改革", "reading": "かいかく"}, {"kanji": "策", "reading": "さく"}, {"kanji": "講ずる", "reading": "こうずる"}, {"kanji": "伴う", "reading": "ともなう"}, {"kanji": "実施", "reading": "じっし"}, {"kanji": "支払う", "reading": "しはらう"}, {"kanji": "組織", "reading": "そしき"}, {"kanji": "似る", "reading": "にる"}, {"kanji": "惹かれる", "reading": "ひかれる"}, {"kanji": "傾向", "reading": "けいこう"}, {"kanji": "逆", "reading": "ぎゃく"}, {"kanji": "雰囲気", "reading": "ふんいき"}, {"kanji": "干渉", "reading": "かんしょう"}, {"kanji": "過剰", "reading": "かじょう"}, {"kanji": "顧客", "reading": "こきゃく"}, {"kanji": "叫ぶ", "reading": "さけぶ"}, {"kanji": "捨てる", "reading": "すてる"}, {"kanji": "提供", "reading": "ていきょう"}, {"kanji": "殺害", "reading": "さつがい"}, {"kanji": "招く", "reading": "まねく"}, {"kanji": "越える", "reading": "こえる"}, {"kanji": "権利", "reading": "けんり"}, {"kanji": "紹介", "reading": "しょうかい"}, {"kanji": "則る", "reading": "のっとる"}, {"kanji": "仕組み", "reading": "しくみ"}, {"kanji": "巻き", "reading": "まき"}, {"kanji": "負担", "reading": "ふたん"}, {"kanji": "諦める", "reading": "あきらめる"}, {"kanji": "介助", "reading": "かいじょ"}, {"kanji": "奪う", "reading": "うばう"}, {"kanji": "批判", "reading": "ひはん"}, {"kanji": "与える", "reading": "あたえる"}, {"kanji": "取る", "reading": "とる"}, {"kanji": "常", "reading": "つね"}, {"kanji": "位置づける", "reading": "いちづける"}, {"kanji": "若返る", "reading": "わかがえる"}, {"kanji": "振り返る", "reading": "ふりかえる"}, {"kanji": "残す", "reading": "のこす"}, {"kanji": "肯定", "reading": "こうてい"}, {"kanji": "姿", "reading": "すがた"}, {"kanji": "伸びる", "reading": "のびる"}, {"kanji": "将来", "reading": "しょうらい"}, {"kanji": "基", "reading": "もと"}, {"kanji": "生徒", "reading": "せいと"}, {"kanji": "柔軟", "reading": "じゅうなん"}, {"kanji": "陥る", "reading": "おちいる"}, {"kanji": "連鎖", "reading": "れんさ"}, {"kanji": "抜く", "reading": "ぬく"}, {"kanji": "担う", "reading": "になう"}, {"kanji": "担い手", "reading": "にないて"}, {"kanji": "感染症", "reading": "かんせんしょう"}, {"kanji": "抑える", "reading": "おさえる"}, {"kanji": "混乱", "reading": "こんらん"}, {"kanji": "集団", "reading": "しゅうだん"}, {"kanji": "業界別", "reading": "ぎょうかいべつ"}, {"kanji": "職種別", "reading": "しょくしゅべつ"}, {"kanji": "異様", "reading": "いよう"}, {"kanji": "光景", "reading": "こうけい"}, {"kanji": "真っ黒", "reading": "まっくろ"}, {"kanji": "離れる", "reading": "はなれる"}, {"kanji": "振る舞う", "reading": "ふるまう"}, {"kanji": "普段", "reading": "ふだん"}, {"kanji": "押す", "reading": "おす"}, {"kanji": "我慢", "reading": "がまん"}, {"kanji": "企業", "reading": "きぎょう"}, {"kanji": "近頃", "reading": "ちかごろ"}, {"kanji": "受付", "reading": "うけつけ"}, {"kanji": "装着", "reading": "そうちゃく"}, {"kanji": "支える", "reading": "ささえる"}, {"kanji": "必要", "reading": "ひつよう"}, {"kanji": "巻き上がる", "reading": "まきあがる"}, {"kanji": "階段", "reading": "かいだん"}, {"kanji": "坂道", "reading": "さかみち"}, {"kanji": "息", "reading": "いき"}, {"kanji": "田舎", "reading": "いなか"}, {"kanji": "甚だ", "reading": "はなはだ"}, {"kanji": "意外", "reading": "いがい"}, {"kanji": "外れる", "reading": "はずれる"}, {"kanji": "媒体", "reading": "ばいたい"}, {"kanji": "恐れ", "reading": "おそれる"}, {"kanji": "促す", "reading": "うながす"}, {"kanji": "苦手", "reading": "にがて"}, {"kanji": "事足りる", "reading": "ことたりる"}, {"kanji": "出会う", "reading": "であう"}, {"kanji": "接触", "reading": "せっしょく"}, {"kanji": "薄", "reading": "うすい"}, {"kanji": "隔離", "reading": "かくり"}, {"kanji": "距離", "reading": "きょり"}, {"kanji": "物語", "reading": "ものがたり"}, {"kanji": "転換点", "reading": "てんかんてん"}, {"kanji": "抽象", "reading": "ちゅうしょう"}, {"kanji": "具体性", "reading": "ぐたいせい"}, {"kanji": "綱引き", "reading": "つなひき"}, {"kanji": "感染", "reading": "かんせん"}, {"kanji": "防", "reading": "ふせぐ"}, {"kanji": "礼儀", "reading": "れいぎ"}, {"kanji": "果たして", "reading": "はたして"}, {"kanji": "舌", "reading": "した"}, {"kanji": "具足", "reading": "ぐそく"}, {"kanji": "拡", "reading": "ひろがる"}, {"kanji": "散", "reading": "ちらかす"}, {"kanji": "収", "reading": "おさまる"}, {"kanji": "盗", "reading": "ぬすむ"}, {"kanji": "沸", "reading": "わく"}, {"kanji": "溜", "reading": "たまる"}, {"kanji": "割", "reading": "わる"}, {"kanji": "握", "reading": "にぎる"}, {"kanji": "倒", "reading": "たおす"}, {"kanji": "目覚", "reading": "めざめる"}, {"kanji": "日召", "reading": "てらす"}, {"kanji": "即", "reading": "そく"}, {"kanji": "配", "reading": "くばる"}, {"kanji": "迎", "reading": "むかえる"}, {"kanji": "編", "reading": "おむ"}, {"kanji": "付", "reading": "つく・つける"}, {"kanji": "久", "reading": "ひさしい"}, {"kanji": "喫茶店", "reading": "きっさてん"}, {"kanji": "頻繁", "reading": "ひんぱん"}, {"kanji": "居心地", "reading": "いごこち"}, {"kanji": "物静か", "reading": "ものしずか"}, {"kanji": "素敵だ", "reading": "すてきだ"}, {"kanji": "継", "reading": "つぐ"}, {"kanji": "化口", "reading": "おおぐ・おおせ"}, {"kanji": "秘", "reading": "ひめる"}, {"kanji": "窓", "reading": "まど"}, {"kanji": "膨", "reading": "ふくらむ"}, {"kanji": "疲", "reading": "つかれる"}, {"kanji": "謙", "reading": "けん"}, {"kanji": "慢", "reading": "まん"}, {"kanji": "押", "reading": "おす"}, {"kanji": "帯", "reading": "おび"}, {"kanji": "操", "reading": "あやつる"}, {"kanji": "広", "reading": "ひろめる"}, {"kanji": "務", "reading": "つとめる"}];
+let deck=[...WORDS], idx=0, correct=0, wrong=0, reverse=false, answered=false, wrongSet=new Set(), session=10;
+const $=id=>document.getElementById(id);
+function shuffle(a){let b=[...a];for(let i=b.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+function current(){return deck[idx%deck.length]}
+function render(){
+ if(!deck.length){$('question').textContent='문제가 없습니다';return}
+ answered=false;$('next').disabled=true;$('feedback').textContent='';
+ $('count').textContent=`${Math.min(idx+1,session)} / ${session}`;$('score').textContent=`정답 ${correct} · 오답 ${wrong}`;
+ $('bar').style.width=`${Math.min(idx,session)/session*100}%`;
+ const w=current();$('question').textContent=reverse?w.reading:w.kanji;
+ $('prompt').textContent=reverse?'다음 독음에 해당하는 한자는?':'다음 단어의 읽는 법은?';
+ $('hint').textContent=reverse?'알맞은 한자를 고르세요':'알맞은 히라가나를 고르세요';
+ $('modeLabel').textContent=reverse?'독음 → 한자':'한자 → 독음';
+ let distractors=shuffle(WORDS.filter(x=>x!==w)).slice(0,3).map(x=>reverse?x.kanji:x.reading);
+ let opts=shuffle([reverse?w.kanji:w.reading,...distractors]);
+ $('options').innerHTML='';
+ opts.forEach(v=>{let b=document.createElement('button');b.textContent=v;b.onclick=()=>choose(v,w,b);$('options').appendChild(b)});
+}
+function choose(v,w,btn){
+ if(answered)return;answered=true;let answer=reverse?w.kanji:w.reading;let ok=v===answer;
+ if(ok){correct++;$('feedback').textContent='정답입니다！';$('feedback').style.color='#15803d'}
+ else{wrong++;wrongSet.add(w.kanji+'|'+w.reading);$('feedback').textContent=`오답! 정답은 ${answer}`;$('feedback').style.color='#b91c1c'}
+ [...$('options').children].forEach(b=>{b.disabled=true;if(b.textContent===answer)b.classList.add('correct');else if(b===btn&&!ok)b.classList.add('wrong')});
+ $('score').textContent=`정답 ${correct} · 오답 ${wrong}`;$('next').disabled=false;
+}
+function next(){
+ if(!answered)return;
+ if(idx+1>=session){$('question').textContent='학습 완료!';$('prompt').textContent=`${session}문제 중 ${correct}문제 정답`;$('hint').textContent='문제 새로 섞기를 눌러 다시 도전하세요';$('options').innerHTML='';$('feedback').textContent='수고하셨습니다';$('next').disabled=true;$('bar').style.width='100%';return}
+ idx++;render();
+}
+$('next').onclick=next;
+$('modeBtn').onclick=()=>{reverse=!reverse;idx=0;deck=shuffle([...WORDS]);render()};
+$('shuffleBtn').onclick=()=>{deck=shuffle([...WORDS]);idx=0;correct=wrong=0;session=Math.min(10,deck.length);render()};
+$('resetBtn').onclick=()=>{idx=0;correct=wrong=0;wrongSet.clear();deck=shuffle([...WORDS]);session=10;render();};
+function show(view){['quizView','wrongView','dictView'].forEach(v=>$(v).classList.toggle('hidden',v!==view));['quizTab','wrongTab','dictTab'].forEach((t,i)=>$(t).classList.toggle('active',['quizView','wrongView','dictView'][i]===view));if(view==='wrongView')drawWrong();if(view==='dictView')drawDict()}
+$('quizTab').onclick=()=>show('quizView');$('wrongTab').onclick=()=>show('wrongView');$('dictTab').onclick=()=>show('dictView');
+function drawWrong(){let a=WORDS.filter(w=>wrongSet.has(w.kanji+'|'+w.reading));$('wrongCount').textContent=a.length+'개';$('wrongList').innerHTML=a.map(w=>`<div class="item"><b>${w.kanji}</b><span>${w.reading}</span></div>`).join('')||'<p class="muted">아직 오답이 없습니다.</p>'}
+function drawDict(){ $('totalCount').textContent=WORDS.length+'개';filterDict()}
+function filterDict(){let q=$('search').value.trim().toLowerCase();$('dictList').innerHTML=WORDS.filter(w=>(w.kanji+w.reading).toLowerCase().includes(q)).map(w=>`<div class="item"><b>${w.kanji}</b><span>${w.reading}</span></div>`).join('')}
+$('search').oninput=filterDict;
+$('retryWrong').onclick=()=>{let a=WORDS.filter(w=>wrongSet.has(w.kanji+'|'+w.reading));if(!a.length)return;deck=shuffle(a);idx=0;session=a.length;correct=wrong=0;show('quizView');render()};
+$('totalCount').textContent=WORDS.length+'개';deck=shuffle(deck);render();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js');
+</script></body></html>
